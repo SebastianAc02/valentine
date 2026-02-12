@@ -12,10 +12,12 @@
             margin: 0;
             padding: 0;
             box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
         }
 
         body {
             min-height: 100vh;
+            min-height: -webkit-fill-available;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -23,6 +25,7 @@
             font-family: 'Quicksand', sans-serif;
             overflow: hidden;
             position: relative;
+            touch-action: manipulation;
         }
 
         /* Floating hearts background */
@@ -327,6 +330,16 @@
             font-weight: 300;
             opacity: 0.8;
             animation: pulse 2s infinite;
+            text-align: center;
+            padding: 0 20px;
+        }
+
+        .instruction .desktop {
+            display: inline;
+        }
+
+        .instruction .mobile {
+            display: none;
         }
 
         @keyframes pulse {
@@ -334,24 +347,126 @@
             50% { opacity: 1; }
         }
 
-        @media (max-width: 500px) {
+        @media (max-width: 768px) {
+            body {
+                padding: 20px;
+            }
+
+            .instruction .desktop {
+                display: none;
+            }
+
+            .instruction .mobile {
+                display: inline;
+            }
+
             .box-container {
-                width: 300px;
-                height: 300px;
+                width: 90vw;
+                max-width: 350px;
+                height: 90vw;
+                max-height: 350px;
             }
 
             .heart-box,
             .box-lid {
-                width: 240px;
-                height: 240px;
+                width: 70vw;
+                max-width: 260px;
+                height: 70vw;
+                max-height: 260px;
             }
 
-            .message-text {
-                font-size: 28px;
+            .heart-box::before,
+            .heart-box::after {
+                width: 35vw;
+                max-width: 130px;
+                height: 56vw;
+                max-height: 208px;
+            }
+
+            .heart-box::before {
+                left: 17.5vw;
+                max-left: 65px;
+            }
+
+            .lid-heart::before,
+            .lid-heart::after {
+                width: 35vw;
+                max-width: 130px;
+                height: 56vw;
+                max-height: 208px;
+            }
+
+            .lid-heart::before {
+                left: 17.5vw;
+                max-left: 65px;
+            }
+
+            .bow {
+                width: 100px;
+                height: 70px;
+                top: -25px;
+            }
+
+            .bow-left,
+            .bow-right {
+                width: 42px;
+                height: 50px;
+            }
+
+            .bow-center {
+                width: 25px;
+                height: 25px;
+            }
+
+            .bow-ribbon {
+                width: 16px;
+                height: 70px;
             }
 
             .message-card {
-                padding: 30px;
+                padding: 30px 25px;
+                max-width: 90vw;
+            }
+
+            .message-text {
+                font-size: 26px;
+                margin-bottom: 25px;
+            }
+
+            .rat {
+                width: 160px;
+                height: 160px;
+            }
+
+            .instruction {
+                font-size: 15px;
+                margin-top: 20px;
+            }
+        }
+
+        @media (max-width: 400px) {
+            .message-text {
+                font-size: 22px;
+            }
+
+            .message-card {
+                padding: 25px 20px;
+            }
+
+            .rat {
+                width: 140px;
+                height: 140px;
+            }
+
+            .bow {
+                width: 90px;
+                height: 60px;
+            }
+        }
+
+        @media (min-width: 769px) {
+            .instruction.mobile {
+                display: none;
             }
         }
     </style>
@@ -378,7 +493,8 @@
             </div>
 
             <div class="instruction" id="instruction">
-                ✨ Mueve el lazo con tu mouse ✨
+                <span class="desktop">✨ Mueve el lazo con tu mouse ✨</span>
+                <span class="mobile">✨ Toca el lazo o la caja ✨</span>
             </div>
         </div>
 
@@ -459,11 +575,18 @@
         const instruction = document.getElementById('instruction');
         const sparklesContainer = document.getElementById('sparkles');
         const heartBg = document.getElementById('heartBg');
+        const boxContainer = document.getElementById('boxContainer');
         
         let isOpen = false;
         let isDragging = false;
         let dragDistance = 0;
         const openThreshold = 50;
+        let isMobile = window.innerWidth <= 768;
+
+        // Detect mobile
+        window.addEventListener('resize', () => {
+            isMobile = window.innerWidth <= 768;
+        });
 
         // Create floating hearts background
         for (let i = 0; i < 15; i++) {
@@ -476,8 +599,82 @@
             heartBg.appendChild(heart);
         }
 
-        // Bow interaction
+        // Haptic feedback (si está disponible)
+        function vibrate() {
+            if ('vibrate' in navigator) {
+                navigator.vibrate(50);
+            }
+        }
+
+        // Función para abrir la caja
+        function openBox() {
+            if (isOpen) return;
+            isOpen = true;
+            boxLid.classList.add('open');
+            instruction.style.opacity = '0';
+            vibrate();
+            
+            setTimeout(() => {
+                messageContainer.classList.add('show');
+                createSparkles();
+                vibrate();
+            }, 400);
+        }
+
+        // Touch/Click simple en el lazo o la caja
+        bow.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!isOpen) {
+                openBox();
+            }
+        });
+
+        // Touch en móvil - tap simple para abrir
+        bow.addEventListener('touchstart', (e) => {
+            if (isMobile && !isOpen) {
+                e.preventDefault();
+                openBox();
+                return;
+            }
+            
+            // Para desktop o drag gesture
+            isDragging = true;
+            const startY = e.touches[0].clientY;
+            
+            const onTouchMove = (e) => {
+                if (!isDragging) return;
+                e.preventDefault();
+                
+                dragDistance = startY - e.touches[0].clientY;
+                
+                if (dragDistance > 10) {
+                    bow.style.transform = `translateX(-50%) translateY(-${Math.min(dragDistance, 50)}px)`;
+                }
+                
+                if (dragDistance > openThreshold && !isOpen) {
+                    openBox();
+                    document.removeEventListener('touchmove', onTouchMove);
+                    document.removeEventListener('touchend', onTouchEnd);
+                }
+            };
+            
+            const onTouchEnd = (e) => {
+                isDragging = false;
+                if (dragDistance <= openThreshold) {
+                    bow.style.transform = 'translateX(-50%) translateY(0)';
+                }
+                document.removeEventListener('touchmove', onTouchMove);
+                document.removeEventListener('touchend', onTouchEnd);
+            };
+            
+            document.addEventListener('touchmove', onTouchMove, { passive: false });
+            document.addEventListener('touchend', onTouchEnd);
+        });
+
+        // Mouse drag para desktop
         bow.addEventListener('mousedown', (e) => {
+            if (isMobile) return;
+            
             isDragging = true;
             const startY = e.clientY;
             
@@ -508,48 +705,20 @@
             document.addEventListener('mouseup', onMouseUp);
         });
 
-        // Touch support for mobile
-        bow.addEventListener('touchstart', (e) => {
-            isDragging = true;
-            const startY = e.touches[0].clientY;
-            
-            const onTouchMove = (e) => {
-                if (!isDragging) return;
-                
-                dragDistance = startY - e.touches[0].clientY;
-                
-                if (dragDistance > 10) {
-                    bow.style.transform = `translateX(-50%) translateY(-${Math.min(dragDistance, 50)}px)`;
-                }
-                
-                if (dragDistance > openThreshold && !isOpen) {
-                    openBox();
-                }
-            };
-            
-            const onTouchEnd = () => {
-                isDragging = false;
-                if (dragDistance <= openThreshold) {
-                    bow.style.transform = 'translateX(-50%) translateY(0)';
-                }
-                document.removeEventListener('touchmove', onTouchMove);
-                document.removeEventListener('touchend', onTouchEnd);
-            };
-            
-            document.addEventListener('touchmove', onTouchMove);
-            document.addEventListener('touchend', onTouchEnd);
+        // Click en cualquier parte de la caja para abrir (especialmente útil en móvil)
+        boxContainer.addEventListener('click', (e) => {
+            if (!isOpen && e.target !== bow && !bow.contains(e.target)) {
+                openBox();
+            }
         });
 
-        function openBox() {
-            isOpen = true;
-            boxLid.classList.add('open');
-            instruction.style.opacity = '0';
-            
-            setTimeout(() => {
-                messageContainer.classList.add('show');
-                createSparkles();
-            }, 400);
-        }
+        // Touch en la caja (móvil)
+        boxContainer.addEventListener('touchstart', (e) => {
+            if (!isOpen && e.target !== bow && !bow.contains(e.target)) {
+                e.preventDefault();
+                openBox();
+            }
+        }, { passive: false });
 
         function createSparkles() {
             const sparkleChars = ['✨', '💖', '💕', '⭐', '💗'];
@@ -568,13 +737,15 @@
             }, 500);
         }
 
-        // Allow clicking anywhere on the box to open
-        document.getElementById('boxContainer').addEventListener('click', (e) => {
-            if (!isOpen && e.target !== bow) {
-                dragDistance = openThreshold + 1;
-                openBox();
+        // Prevenir zoom en doble tap en iOS
+        let lastTouchEnd = 0;
+        document.addEventListener('touchend', (e) => {
+            const now = Date.now();
+            if (now - lastTouchEnd <= 300) {
+                e.preventDefault();
             }
-        });
+            lastTouchEnd = now;
+        }, false);
     </script>
 </body>
 </html>
